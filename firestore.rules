@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (Auth UID)
+    // Fields:
+    //   - uid: string (required) - Firebase Auth UID
+    //   - displayName: string (optional) - User's display name
+    //   - email: string (required) - User's email
+    //   - solvedCount: number (optional) - Total problems solved
+    //   - easySolved: number (optional) - Easy problems solved
+    //   - mediumSolved: number (optional) - Medium problems solved
+    //   - hardSolved: number (optional) - Hard problems solved
+    //   - rank: string (optional) - User's rank
+    //
+    // Collection: submissions
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required) - UID of the user who submitted
+    //   - problemId: number (required) - ID of the problem
+    //   - problemTitle: string (optional) - Title of the problem
+    //   - language: string (optional) - Programming language used
+    //   - code: string (optional) - The submitted code
+    //   - status: string (required) - Outcome of the submission (Accepted, Failed, Error)
+    //   - runtime: number (optional) - Execution time in ms
+    //   - memory: number (optional) - Memory usage in MB
+    //   - feedback: string (optional) - AI feedback
+    //   - timestamp: timestamp (required) - When the submission was made
+    //
+    // Collection: solvedProblems
+    // Document ID: userId_problemId
+    // Fields:
+    //   - userId: string (required) - UID of the user
+    //   - problemId: number (required) - ID of the problem
+    //   - level: string (required) - Difficulty level (Easy, Medium, Hard)
+    //   - firstSolvedAt: timestamp (required) - When it was first solved
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "230160223010.devanshu@gdgu.org" && request.auth.token.email_verified == true)); // Default admin
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() < 256;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['userId', 'problemId', 'status', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.problemId is number &&
+             data.status in ['Accepted', 'Failed', 'Error'] &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidSolvedProblem(data) {
+      return data.keys().hasAll(['userId', 'problemId', 'level', 'firstSolvedAt']) &&
+             data.userId == request.auth.uid &&
+             data.problemId is number &&
+             data.level in ['Easy', 'Medium', 'Hard'] &&
+             data.firstSolvedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated(); // Allow reading profiles for ranking/display
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /submissions/{submissionId} {
+      allow read: if isDocOwner(); // Only owner can read their submissions
+      allow create: if isAuthenticated() && isValidSubmission(request.resource.data);
+      allow update: if false; // Submissions are immutable
+      allow delete: if false;
+    }
+
+    match /solvedProblems/{solvedId} {
+      allow read: if isAuthenticated(); // Allow reading solved problems (could be used for stats)
+      allow create: if isAuthenticated() && isValidSolvedProblem(request.resource.data);
+      allow update: if false; // Solved records are immutable
+      allow delete: if false;
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user-specific stats and profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's display name" },
+        "email": { "type": "string", "format": "email", "description": "User's email" },
+        "solvedCount": { "type": "integer", "description": "Total problems solved" },
+        "easySolved": { "type": "integer", "description": "Easy problems solved" },
+        "mediumSolved": { "type": "integer", "description": "Medium problems solved" },
+        "hardSolved": { "type": "integer", "description": "Hard problems solved" },
+        "rank": { "type": "string", "description": "User's rank (calculated later)" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Submission": {
+      "title": "Problem Submission",
+      "description": "Stores every code submission made by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the user who submitted" },
+        "problemId": { "type": "integer", "description": "ID of the problem" },
+        "problemTitle": { "type": "string", "description": "Title of the problem" },
+        "language": { "type": "string", "description": "Programming language used" },
+        "code": { "type": "string", "description": "The submitted code" },
+        "status": { "type": "string", "enum": ["Accepted", "Failed", "Error"], "description": "Outcome of the submission" },
+        "runtime": { "type": "integer", "description": "Execution time in ms" },
+        "memory": { "type": "integer", "description": "Memory usage in MB" },
+        "feedback": { "type": "string", "description": "AI feedback on the submission" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the submission was made" }
+      },
+      "required": ["userId", "problemId", "status", "timestamp"]
+    },
+    "SolvedProblem": {
+      "title": "Solved Problem Record",
+      "description": "A record of a problem being solved by a user (to prevent double counting).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the user" },
+        "problemId": { "type": "integer", "description": "ID of the problem" },
+        "level": { "type": "string", "enum": ["Easy", "Medium", "Hard"], "description": "Difficulty level" },
+        "firstSolvedAt": { "type": "string", "format": "date-time", "description": "When it was first solved" }
+      },
+      "required": ["userId", "problemId", "level", "firstSolvedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile and stats"
+    },
+    "/submissions/{submissionId}": {
+      "schema": "Submission",
+      "description": "All code submissions"
+    },
+    "/solvedProblems/{solvedId}": {
+      "schema": "SolvedProblem",
+      "description": "Unique records of solved problems per user"
+    }
+  }
+}
